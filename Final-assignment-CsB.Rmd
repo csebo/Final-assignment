@@ -1,0 +1,197 @@
+---
+title: "Final-assignment-CsB"
+author: "Boglarka Cserni"
+date: "2025-12-13"
+output: html_document
+---
+
+```{r setup}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+## Introduction
+This project analyzes palm tree data from the Tidy Tuesday project.
+The aim is to explore characteristics of palm trees and to test
+statistical hypotheses using  R code. Two complementary models are used to examine both structural (stem diameter) and ecological (canopy position) predictors of palm height.
+
+
+## Data Source
+The data come from the Tidy Tuesday dataset published on 2025-03-18
+and are loaded reproducibly directly from the web.
+
+## Data Import
+
+```{r}
+library(tidyverse)
+
+palmtrees <- readr::read_csv(
+  "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2025/2025-03-18/palmtrees.csv"
+)
+
+glimpse(palmtrees)
+nrow(palmtrees)
+names(palmtrees)
+
+```
+
+## Exploratory data analysis
+
+
+```{r}
+# Advanced boxplot with jitter points
+ggplot(palmtrees, aes(x = palm_subfamily, y = max_stem_height_m, color = understorey_canopy)) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.6) +
+  geom_jitter(width = 0.2, alpha = 0.5, size = 1) +
+  theme_minimal(base_size = 12) +
+  labs(
+    title = "Distribution of Palm Stem Height by Subfamily",
+    subtitle = "Colored by Understorey Canopy Position",
+    x = "Palm Subfamily",
+    y = "Maximum Stem Height (m)",
+    color = "Understorey Canopy"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+```
+
+This plot shows the distribution of maximum stem height across palm subfamilies, with individual observations colored by understorey or canopy position. Substantial variation is visible both within and between subfamilies, indicating that palm height is highly heterogeneous and not determined by taxonomy alone.
+
+Across all subfamilies, canopy palms tend to reach greater heights than understorey palms, while understorey palms cluster at lower stem heights. This pattern is particularly evident in subfamilies with many observations, where canopy palms show both higher medians and greater variability.
+
+Several extreme values are visible among canopy palms, especially in some subfamilies, suggesting the presence of exceptionally tall species that may influence model assumptions. The observed separation between canopy and understorey palms motivates a subsequent group-based comparison model examining differences in stem height by canopy position.
+
+```{r}
+# Scatter plot of stem height vs stem diameter with linear trend
+ggplot(palmtrees, aes(x = max_stem_dia_cm, y = max_stem_height_m)) +
+  geom_point(alpha = 0.5, color = "darkgreen") +
+  geom_smooth(method = "lm", color = "blue", se = TRUE) +
+  theme_minimal(base_size = 12) +
+  labs(
+    title = "Palm Stem Height vs Stem Diameter",
+    x = "Maximum Stem Diameter (cm)",
+    y = "Maximum Stem Height (m)"
+  )
+```
+
+This scatter plot illustrates the relationship between maximum stem diameter and maximum stem height across palm species. A positive linear trend is visible, indicating that palms with thicker stems tend to reach greater heights on average.
+
+At the same time, there is substantial variability in stem height across the full range of diameters, with many palms of similar diameter exhibiting very different heights. Several extreme values are visible, particularly among palms with small diameters but very large heights, suggesting the presence of outliers and right-skewed distributions.
+
+The fitted regression line captures the overall positive association but explains only a limited portion of the variability, motivating a formal linear regression analysis while anticipating modest explanatory power and potential assumption violations.
+
+## Model 1 research question: Is stem diameter related to stem height?
+```{r}
+
+# Model 1: Stem height predicted by stem diameter, linear regression
+model1 <- lm(max_stem_height_m ~ max_stem_dia_cm, data = palmtrees)
+
+summary(model1)
+
+```
+
+```{r}
+# Model diagnostics for Model 1
+
+# 1. Residuals vs Fitted (linearity + homoscedasticity)
+plot(model1, which = 1)
+
+# 2. Normal Q-Q plot (normality of residuals)
+plot(model1, which = 2)
+
+# 3. Scale-Location plot (homoscedasticity)
+plot(model1, which = 3)
+
+# 4. Cook's distance (influential points)
+plot(model1, which = 4)
+```
+### Model 1 Diagnostics
+
+The diagnostic plots provide an overview of the behavior of residuals and potential influential observations in the linear regression model predicting maximum stem height from stem diameter.
+
+The Residuals vs Fitted plot shows a clear funnel-shaped pattern, with larger residual variance at lower fitted values and decreasing variance as fitted values increase. This indicates that residual spread is not constant across the range of fitted values.
+
+The Normal Q–Q plot reveals substantial deviation from the reference line in the upper tail, indicating right-skewed residuals driven by a small number of palms with exceptionally large stem heights.
+
+The Scale–Location plot further supports the presence of heteroscedasticity, as the spread of standardized residuals increases non-uniformly across fitted values.
+
+The Cook’s distance plot identifies a small number of observations with elevated influence; however, none exhibit extreme Cook’s distance values that would suggest a single observation dominates the model estimates.
+
+
+
+### Assumption Checks – Model 1
+
+Based on the diagnostic plots, several linear regression assumptions are only partially met.
+
+The assumption of linearity appears reasonable, as no strong systematic curvature is observed in the Residuals vs Fitted plot beyond variance-related patterns. However, the assumption of homoscedasticity is violated, as evidenced by the funnel-shaped residual distribution and the Scale–Location plot.
+
+The normality assumption is also violated to a moderate degree, with right-skewed residuals apparent in the Q–Q plot. These deviations are primarily driven by a small number of extreme values.
+
+Although some observations show higher influence, the absence of extreme Cook’s distance values suggests that no single data point unduly determines the model results.
+
+Overall, while heteroscedasticity and non-normal residuals are present, given the large sample size, the model is retained and results are interpreted with appropriate caution.
+
+
+### Interpretation of Model 1
+
+The linear regression model examined whether maximum stem diameter predicts maximum stem height in palm trees.
+
+The estimated intercept is 8.95, indicating that the predicted maximum stem height is approximately 9 meters when stem diameter is zero. While a stem diameter of zero is not biologically meaningful, the intercept serves as a baseline for the model.
+
+The slope for maximum stem diameter is positive and statistically significant (β = 0.20, p < 0.001). This indicates that on average an increase of 1 cm in maximum stem diameter is associated with an increase of approximately 0.20 meters in maximum stem height. This result supports the hypothesis that palms with thicker stems tend to be taller.
+
+The model explains a relatively small proportion of the variance in stem height (R² ≈ 0.07). This suggests that although stem diameter is a statistically significant predictor, most of the variation in palm height is likely explained by other biological or environmental factors not included in the model.
+
+Overall, the results indicate a clear but modest positive relationship between stem diameter and stem height. Given the large sample size, the statistical significance of the effect should be interpreted alongside its limited explanatory power.
+
+## Model 2 research question: Does maximum stem height differ between understorey and canopy palms?
+
+```{r}
+model2 <- lm(
+  max_stem_height_m ~ understorey_canopy,
+  data = palmtrees
+)
+
+summary(model2)
+
+par(mfrow = c(2, 2))
+plot(model2)
+par(mfrow = c(1, 1))
+```
+
+### Diagnostics, Assumption Checks – Model 2
+
+Diagnostic plots were examined to assess the assumptions of the linear model comparing maximum stem height between understorey and canopy palms.
+
+The Residuals vs Fitted plot shows two clear clusters of fitted values corresponding to the two canopy categories. While the spread of residuals differs between these groups, this pattern is expected in models with a binary categorical predictor and indicates heteroscedasticity between groups rather than a violation of linearity.
+
+The Normal Q–Q plot shows deviations from the reference line in the upper tail, suggesting right-skewed residuals driven by a small number of palms with exceptionally large stem heights. Given the large sample size, these deviations are considered moderate and acceptable.
+
+The Scale–Location plot further confirms unequal variance between the two canopy groups, with greater residual spread at higher fitted values. This reflects biological heterogeneity between understorey and canopy palms.
+
+The Residuals vs Leverage plot shows a small number of observations with higher leverage; however, none combine high leverage with large standardized residuals to an extent that would indicate undue influence on the model.
+
+Overall, while heteroscedasticity and mild deviations from normality are present, the assumptions are sufficiently met to allow cautious interpretation of group-level differences in stem height.
+
+### Interpretation of Model 2
+
+The second model examined whether maximum stem height differs between understorey and canopy palms.
+
+The intercept represents the estimated mean maximum stem height for the reference category. While the intercept itself is not statistically significant, it primarily serves as a baseline for comparison between groups.
+
+The coefficient for canopy palms is positive and statistically significant (β = 14.98, p < 0.001), indicating that canopy palms have, on average, approximately 15 meters greater maximum stem height compared to the reference group. 
+
+The coefficient for understorey palms is not statistically significant (p = 0.826), suggesting no meaningful difference in maximum stem height relative to the reference category.
+
+The model explains a substantial proportion of the variance in stem height (R² ≈ 0.35), which is considerably higher than in Model 1. This indicates that ecological classification based on canopy position captures a large amount of variation in palm height.
+
+Overall, the results suggest that canopy position is a strong predictor of maximum stem height and provides complementary insight to the structural relationship examined in Model 1.
+
+Although heteroscedasticity was observed in the diagnostic plots, the large sample size supports the robustness of these group-level differences.
+
+## Comparison of Model 1 and Model 2
+
+Model 1 tested a continuous structural relationship (stem diameter → stem height) and found a statistically significant but modest association (R² ≈ 0.07). Model 2 tested an ecological grouping difference (understorey/canopy) and explained substantially more variation in stem height (R² ≈ 0.35). Together, these results suggest that palm height varies both with individual morphological traits and with broader canopy-position differences, and that canopy classification captures important height variation not explained by diameter alone.
+
+Overall, the findings highlight that while individual traits such as stem diameter are related to palm height, broader ecological classifications such as canopy position explain substantially more variation. This underscores the importance of considering ecological context when modeling biological traits.
+
